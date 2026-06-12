@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# bin/compile <build-dir> <cache-dir> <env-dir>
+
+set -eu           # fail fast
+set -o pipefail   # don't ignore exit codes when piping output
+# set -x          # enable debugging
+
+echo "-----> Buildpack WP-CLI"
+
+# Configure directories
+BUILDPACK_DIR=$(cd "$(dirname "${0:-}")"/..; pwd) # absolute path
+BUILD_DIR="${1:-}"
+CACHE_DIR="${2:-}"
+ENV_DIR="${3:-}"
+
+function setup_profile() {
+    echo "-----> Setup Binary path"
+    mkdir -p "${BUILD_DIR}/.profile.d"
+}
+
+setup_profile
+
+function install_wp_cli() {
+    cd "${BUILD_DIR}"
+    echo "Build Directory: ${BUILD_DIR}"
+    mkdir -p "${BUILD_DIR}/.heroku/wp/bin/"
+
+    echo "-----> Install WP-CLI"
+    curl --retry 2 --silent --max-time 60 --location https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "${BUILD_DIR}/.heroku/wp/bin/wp"
+    chmod +x "$BUILD_DIR/.heroku/wp/bin/wp"
+    "$BUILD_DIR/.heroku/wp/bin/wp" --info
+
+    echo 'export PATH=$PATH:$HOME/.heroku/wp/bin' > "${BUILD_DIR}/.profile.d/wpcli.sh"
+
+    # also copy to old path for backward compatibility
+    mkdir -p "${BUILD_DIR}/.wpcli"
+    cp "$BUILD_DIR/.heroku/wp/bin/wp" "${BUILD_DIR}/.wpcli/wp"
+}
+
+install_wp_cli
+
+echo "----->"
+echo "----->"
+echo "----->    DONE"
